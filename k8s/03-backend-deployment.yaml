@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: online-ticket-backend
+  namespace: online-ticket
+  labels:
+    app: online-ticket-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: online-ticket-backend
+  template:
+    metadata:
+      labels:
+        app: online-ticket-backend
+    spec:
+      imagePullSecrets:
+        - name: registry-credentials
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 2000
+      containers:
+        - name: backend
+          # Replace the image with your registry/image:tag
+          image: <registry>/online-ticket-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8808
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql.online-ticket.svc.cluster.local:3306/ticket_booking
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: password
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: SPRING_JPA_HIBERNATE_DDL_AUTO
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8808
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8808
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 8808
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 30
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: online-ticket-backend
+  namespace: online-ticket
+spec:
+  selector:
+    app: online-ticket-backend
+  ports:
+    - port: 8808
+      targetPort: 8808
+  type: ClusterIP

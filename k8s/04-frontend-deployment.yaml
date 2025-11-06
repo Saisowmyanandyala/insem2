@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: online-ticket-frontend
+  namespace: online-ticket
+  labels:
+    app: online-ticket-frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: online-ticket-frontend
+  template:
+    metadata:
+      labels:
+        app: online-ticket-frontend
+    spec:
+      imagePullSecrets:
+        - name: registry-credentials
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 2000
+      containers:
+        - name: frontend
+          # Replace with your hosted frontend image (nginx or tomcat serving build)
+          image: <registry>/online-ticket-frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: online-ticket-frontend
+  namespace: online-ticket
+spec:
+  selector:
+    app: online-ticket-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP
